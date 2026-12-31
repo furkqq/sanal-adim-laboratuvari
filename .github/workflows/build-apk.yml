@@ -1,0 +1,58 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Kaynak kodu al
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK kur
+        uses: android-actions/setup-android@v3
+
+      - name: Gradle kur ve önbelleği etkinleştir
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Android APK oluştur (tekrar denemeli)
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "Derleme denemesi: $attempt"
+
+            if gradle --no-daemon --max-workers=2 assembleDebug; then
+              echo "APK başarıyla oluşturuldu."
+              exit 0
+            fi
+
+            if [ "$attempt" -lt 4 ]; then
+              echo "Bekleniyor..."
+              sleep $((attempt * 60))
+            fi
+          done
+
+          echo "Derleme başarısız."
+          exit 1
+
+      - name: APK dosyasını yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanal-adim-laboratuvari-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
